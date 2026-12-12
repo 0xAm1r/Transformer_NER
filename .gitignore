@@ -71,3 +71,5 @@ runs/
 .DS_Store
 Thumbs.db
 
+# Local copy of the original tokenizer
+/tokenizer/

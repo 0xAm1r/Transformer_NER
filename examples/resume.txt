@@ -1,0 +1,22 @@
+Alex Morgan
+Software Engineer - Example Labs
+London, UK
+alex@example.org
+
+WORK EXPERIENCE
+
+Software Engineer
+Example Labs - London, UK
+January 2020 to Present
+
+Developed and maintained Python services and SQL databases for an online retailer.
+
+EDUCATION
+
+Bachelor of Science in Computer Science
+University of London - London, UK
+2019
+
+SKILLS
+
+Python, SQL, JavaScript
