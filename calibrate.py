@@ -3,17 +3,17 @@ import argparse
 import json
 from pathlib import Path
 
-from boundaries import fit_boundaries
-from dataset import training_view
 from infer import load_checkpoint
-from utils import (decode_documents, document_logits, encode, evaluate, load_data,
-                   score_predictions, spans, split_data)
+from src.boundaries import fit_boundaries
+from src.dataset import load_data, spans, split_data, training_view
+from src.utils import decode_documents, document_logits, encode, evaluate, score_predictions
 
 
 def select_decoder(model, tokenizer, docs, train, dev):
     cleaned = getattr(model.config, "cleaned_annotations", False)
     if cleaned:
         docs, train = training_view(docs, train)
+
     def training_examples():
         for i in train:
             text = docs[i]["content"]
@@ -21,9 +21,8 @@ def select_decoder(model, tokenizer, docs, train, dev):
             real = offsets[:, 0] < offsets[:, 1]
             yield text, offsets[real], spans(docs[i], repair=True)
 
-    examples = training_examples()
     labels = model.config.id2label
-    weights = fit_boundaries(examples, [labels[i] for i in range(len(labels))])
+    weights = fit_boundaries(training_examples(), [labels[i] for i in range(len(labels))])
     documents = list(document_logits(model, tokenizer, [docs[i]["content"] for i in dev]))
     candidates = [None]
     for scale, penalties in [(0, [0, 1]), (0.25, [2, 4]), (0.5, [4, 6, 8]), (0.75, [8, 10])]:

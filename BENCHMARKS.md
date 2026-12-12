@@ -16,7 +16,7 @@ python calibrate.py runs/xsmall --output runs/xsmall_best
 
 ## Does prior NER training help?
 
-[The CoNLL-2003 checkpoint](https://huggingface.co/dslim/distilbert-NER) uses a cased vocabulary. To isolate the effect of prior NER training, I compared it with [the matching cased base model](https://huggingface.co/distilbert/distilbert-base-cased). Both runs start with a fresh classifier for the same 21 résumé tags. The initial classifier hashes printed by the two runs should match.
+[The CoNLL-2003 checkpoint](https://huggingface.co/dslim/distilbert-NER) uses a cased vocabulary. To isolate the effect of prior NER training, I compared it with [the matching cased base model](https://huggingface.co/distilbert/distilbert-base-cased). Both runs start with a fresh classifier for the same 21 résumé tags.
 
 ```sh
 hf download dslim/distilbert-NER config.json tokenizer_config.json special_tokens_map.json tokenizer.json vocab.txt model.safetensors --revision dfa2838a127384aabb82ed7719e16dab84c42a2a --local-dir .venv/ner_source

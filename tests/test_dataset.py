@@ -2,8 +2,8 @@ import unittest
 
 from transformers import DistilBertTokenizerFast
 
-from dataset import clean_partition, clean_training, training_view
-from utils import align, decode, encode, label_map, load_data, score_predictions, spans, split_data
+from src.dataset import clean_partition, clean_training, load_data, spans, split_data, training_view
+from src.utils import align, decode, encode, label_map, score_predictions
 
 
 def annotation(value, start, label):

@@ -1,67 +1,11 @@
-"""Character spans use half-open offsets throughout."""
-import json
-import random
-from collections import Counter
-from pathlib import Path
-
+"""Token alignment, windowing, decoding and exact-span evaluation."""
 import numpy as np
 
-from boundaries import best_path
+from .boundaries import best_path
+from .dataset import spans, trim_offset
 
 LENGTH = 256
 OVERLAP = 48
-
-
-def load_data(path="ner.json"):
-    with Path(path).open(encoding="utf-8") as source:
-        return [json.loads(line) for line in source if line.strip()]
-
-
-def split_data(docs, seed=42):
-    """Split by text before windowing. Preserve the baseline's 20% test set."""
-    texts = [d["content"].replace("\n", " ") for d in docs]
-    groups = list(dict.fromkeys(texts))
-    random.Random(seed).shuffle(groups)
-    n = round(len(groups) * 0.2)
-    m = n + round(len(groups) * 0.08)
-    test, dev = set(groups[:n]), set(groups[n:m])
-    parts = ([], [], [])
-    for i, text in enumerate(texts):
-        parts[2 if text in test else 1 if text in dev else 0].append(i)
-    return parts
-
-
-def spans(doc, repair=False, stats=None):
-    """Read DataTurks inclusive ends. Only repair training annotations."""
-    text = doc["content"]
-    result = set()
-    for ann in doc["annotation"] or []:
-        labels = ann["label"]
-        if isinstance(labels, str):
-            labels = [labels]
-        for point in ann["points"]:
-            s, e = point["start"], point["end"] + 1
-            if not 0 <= s < e <= len(text):
-                raise ValueError(f"Invalid annotation range {s}:{e}")
-            value = point.get("text")
-            if repair and value and text[s:e] != value:
-                # The stored offsets sometimes drift. Reject ambiguous matches.
-                lo, hi = max(0, s - 128), min(len(text), e + 128)
-                pos = text.find(value, lo, hi)
-                if pos < 0 or text.find(value, pos + 1, hi) >= 0:
-                    if stats is not None:
-                        stats["unresolved"] += 1
-                    continue
-                s, e = pos, pos + len(value)
-                if stats is not None:
-                    stats["repaired"] += 1
-            while s < e and text[s].isspace():
-                s += 1
-            while e > s and text[e - 1].isspace():
-                e -= 1
-            if s < e:
-                result.update((s, e, label) for label in labels)
-    return result
 
 
 def label_map(annotations):
@@ -80,15 +24,6 @@ def align(offsets, entities, ids):
             tags[positions] = ids["I-" + kind]
             tags[positions[0]] = ids["B-" + kind]
     return tags
-
-
-def trim_offset(text, start, end):
-    # SentencePiece may attach a leading space or emit a whitespace-only token.
-    while start < end and text[start].isspace():
-        start += 1
-    while end > start and text[end-1].isspace():
-        end -= 1
-    return start, end
 
 
 def encode(tokenizer, text, layout=False):
@@ -126,8 +61,7 @@ def windows(tokenizer, tokens, length=LENGTH, overlap=OVERLAP):
 
 
 def training_arrays(tokenizer, docs, indices, layout=False):
-    stats = Counter()
-    annotations = [spans(docs[i], repair=True, stats=stats) for i in indices]
+    annotations = [spans(docs[i], repair=True) for i in indices]
     ids = label_map(annotations)
     rows, masks, targets = [], [], []
     for i, entities in zip(indices, annotations):
@@ -140,7 +74,6 @@ def training_arrays(tokenizer, docs, indices, layout=False):
             targets.append(target)
             masks.append([1] * len(row) + [0] * (LENGTH - len(row)))
             rows.append(row + [tokenizer.pad_token_id] * (LENGTH - len(row)))
-    print("Training annotations", dict(stats), "windows", len(rows))
     features = {"input_ids": np.asarray(rows, dtype=np.int32),
                 "attention_mask": np.asarray(masks, dtype=np.int32)}
     return features, np.stack(targets), ids

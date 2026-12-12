@@ -3,8 +3,9 @@ import unittest
 import numpy as np
 from transformers import DistilBertTokenizerFast
 
-from utils import (align, decode, encode, label_map, load_data, metrics, spans,
-                   split_data, training_arrays, windows)
+from src.boundaries import best_path
+from src.dataset import load_data, spans, split_data
+from src.utils import align, decode, encode, label_map, metrics, training_arrays, windows
 
 
 def document(text, start, value, label="Name"):
@@ -84,7 +85,6 @@ class PipelineTests(unittest.TestCase):
 
     def test_constrained_path_matches_exhaustive_search(self):
         from itertools import product
-        from boundaries import best_path
 
         scores = np.random.default_rng(42).normal(size=(4, 5))
         scores[0, 2] = 100  # impossible I-X at the start
@@ -99,7 +99,6 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(tuple(path), expected)
 
     def test_boundary_evidence_and_empty_input(self):
-        from boundaries import best_path
 
         empty = best_path("", np.empty((0, 2), int), np.empty((0, 3)), {}, 0, 0)
         self.assertEqual(empty.size, 0)

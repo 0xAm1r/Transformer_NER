@@ -37,7 +37,6 @@ ENV/
 *.swp
 *.swo
 *~
-.DS_Store
 
 # Model files
 *.h5
@@ -45,18 +44,6 @@ ENV/
 *.pth
 *.ckpt
 *.safetensors
-model/*.h5
-model/*.pt
-model/*.pth
-
-# Keep config.json but ignore large model binaries
-!model/config.json
-
-# Data files
-# *.csv
-# *.json
-# data/
-# datasets/
 
 # Logs
 *.log

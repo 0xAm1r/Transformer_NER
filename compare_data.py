@@ -3,9 +3,9 @@ import argparse
 import json
 from pathlib import Path
 
-from dataset import clean_partition
+from src.dataset import clean_partition, load_data, split_data
 from infer import load_checkpoint
-from utils import load_data, predict, score_predictions, split_data
+from src.utils import predict, score_predictions
 
 
 def compare(checkpoints):

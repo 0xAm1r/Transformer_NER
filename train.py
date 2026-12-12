@@ -1,6 +1,5 @@
 """Train and evaluate the résumé tagger."""
 import argparse
-import hashlib
 import json
 import os
 import random
@@ -12,13 +11,13 @@ import tensorflow as tf
 import tf_keras as keras
 from transformers import AutoConfig, AutoTokenizer, TFAutoModel, TFAutoModelForTokenClassification
 
-from dataset import training_view
-from utils import evaluate, load_data, split_data, training_arrays
+from src.dataset import load_data, split_data, training_view
+from src.utils import evaluate, training_arrays
 
 
-def transfer_encoder(base, labels):
+def transfer_encoder(base, labels, config=None):
     """Reuse a complete encoder and initialize a fresh résumé classifier."""
-    encoder, info = TFAutoModel.from_pretrained(base, output_loading_info=True)
+    encoder, info = TFAutoModel.from_pretrained(base, config=config, output_loading_info=True)
     if info.get("missing_keys") or info.get("mismatched_keys"):
         raise ValueError(f"Incomplete source encoder: {info}")
     config = encoder.config
@@ -29,8 +28,6 @@ def transfer_encoder(base, labels):
     target = getattr(model, model.base_model_prefix)
     source = getattr(encoder, encoder.base_model_prefix)
     target.set_weights(source.get_weights())
-    print("Transferred encoder tensors", len(source.weights))
-    print("Initial classifier SHA256", hashlib.sha256(model.classifier.kernel.numpy()).hexdigest())
     return model
 
 
@@ -49,26 +46,24 @@ def train(base="distilbert-base-uncased", output="runs/ner", epochs=8,
     if clean:
         docs, train_ids = training_view(docs, train_ids)
     print("Train, validation, test", len(train_ids), len(dev), len(test))
-    architecture = AutoConfig.from_pretrained(base).model_type
+    config = AutoConfig.from_pretrained(base)
     source = base
-    if architecture == "distilbert" and not encoder_only and Path(base).is_dir():
+    if config.model_type == "distilbert" and not encoder_only and Path(base).is_dir():
         if not (Path(base) / "tokenizer_config.json").exists():
             source = "distilbert-base-uncased"
     tokenizer = AutoTokenizer.from_pretrained(source, use_fast=True)
     x, y, labels = training_arrays(tokenizer, docs, train_ids, layout)
-    local_config = Path(base) / "config.json"
-    if local_config.exists() and not encoder_only:
-        config = json.loads(local_config.read_text())
-        if config.get("label2id") != labels and any(
-                arch.endswith("ForTokenClassification") for arch in config.get("architectures", [])):
-            raise ValueError("The checkpoint BIO tag mapping differs from the training data")
     if encoder_only:
-        model = transfer_encoder(base, labels)
+        model = transfer_encoder(base, labels, config)
     else:
+        if config.label2id != labels and any(
+                arch.endswith("ForTokenClassification") for arch in config.architectures or []):
+            raise ValueError("The checkpoint BIO tag mapping differs from the training data")
+        config.label2id = labels
+        config.id2label = {v: k for k, v in labels.items()}
         model = TFAutoModelForTokenClassification.from_pretrained(
-            base, label2id=labels, id2label={v: k for k, v in labels.items()},
-            use_safetensors=False)
-    print("Model", architecture, "parameters", model.count_params())
+            base, config=config, use_safetensors=False)
+    print("Model", config.model_type, "parameters", model.count_params())
     model.config.boundary_decoder = None
     model.config.cleaned_annotations = clean
     model.config.line_separators = layout
